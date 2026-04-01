@@ -32,6 +32,13 @@ Credential credentials[] = {
 
 ### 3. Compile
 Build the optimized binary:
+
+#### Using make
+```bash
+make
+```
+
+### Manual
 ```bash
 gcc -O3 wifi_login.c -o wifi
 ```
