@@ -1,4 +1,11 @@
-program = wifi_login.c
+CC = gcc
+CFLAGS = -O3
 
-wifi: $(program)
-	cc -O3 $(program) -o wifi
+PROGRAM = wifi_login.c
+TARGET = wifi
+
+$(TARGET): $(PROGRAM)
+	$(CC) $(CFLAGS) $(PROGRAM) -o $(TARGET)
+
+clean:
+	rm -f $(TARGET)
