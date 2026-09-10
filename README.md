@@ -59,7 +59,7 @@ wifi
 ```
 
 ## How it Works
-1. **Connectivity Check:** It first attempts a TCP connection to Google's DNS (`8.8.8.8`) on port 53.
+1. **Connectivity Check:** It sends an HTTP request to `connectivitycheck.gstatic.com/generate_204` to accurately distinguish between true internet access (HTTP 204) and captive portal redirection.
 2. **Login Request:** If offline, it sends a high-speed HTTP POST request directly to the gateway (`172.16.16.16:8090`).
 3. **Validation:** It parses the XML response to confirm a `LIVE` status.
 4. **Verification:** It performs one final connectivity check to ensure the login actually granted internet access.

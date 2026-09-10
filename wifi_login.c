@@ -5,6 +5,7 @@
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <netdb.h>
 #include <sys/time.h>
 #include <errno.h>
 
@@ -21,23 +22,60 @@ Credential credentials[] = {
 
 #define LOGIN_IP "172.16.16.16"
 #define LOGIN_PORT 8090
-#define CHECK_IP "8.8.8.8"
-#define CHECK_PORT 53
+#define CHECK_HOST "connectivitycheck.gstatic.com"
+#define CHECK_PORT "80"
 
 int is_online() {
-    int sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0) return 0;
-    struct sockaddr_in serv_addr;
-    serv_addr.sin_family = AF_INET;
-    serv_addr.sin_port = htons(CHECK_PORT);
-    inet_pton(AF_INET, CHECK_IP, &serv_addr.sin_addr);
+    struct addrinfo hints, *res;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+
+    if (getaddrinfo(CHECK_HOST, CHECK_PORT, &hints, &res) != 0) {
+        return 0;
+    }
+
+    int sock = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (sock < 0) {
+        freeaddrinfo(res);
+        return 0;
+    }
+
     struct timeval tv;
-    tv.tv_sec = 1; tv.tv_usec = 0;
-    setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, (const char*)&tv, sizeof tv);
-    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof tv);
-    int result = connect(sock, (struct sockaddr *)&serv_addr, sizeof(serv_addr));
+    tv.tv_sec = 2;
+    tv.tv_usec = 0;
+    setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, (const char*)&tv, sizeof(tv));
+    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof(tv));
+
+    if (connect(sock, res->ai_addr, res->ai_addrlen) < 0) {
+        close(sock);
+        freeaddrinfo(res);
+        return 0;
+    }
+    freeaddrinfo(res);
+
+    const char req[] = "GET /generate_204 HTTP/1.1\r\n"
+                       "Host: " CHECK_HOST "\r\n"
+                       "User-Agent: wifi-util\r\n"
+                       "Connection: close\r\n\r\n";
+    if (send(sock, req, sizeof(req) - 1, 0) < 0) {
+        close(sock);
+        return 0;
+    }
+
+    char buf[256];
+    int n = recv(sock, buf, sizeof(buf) - 1, 0);
     close(sock);
-    return result == 0;
+
+    if (n > 0) {
+        buf[n] = '\0';
+        // When online, Google returns HTTP 204 No Content.
+        // Captive portals intercept port 80 and return 200 OK (with HTML login form) or 302 redirect.
+        if (strstr(buf, " 204 ") != NULL || strstr(buf, " 204\r\n") != NULL) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 int attempt_login(const char *user, const char *pass) {
